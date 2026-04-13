@@ -1,6 +1,7 @@
 use crate::audio_toolkit::{apply_custom_words, filter_transcription_output};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::model::{EngineType, ModelManager};
+use crate::parakeet_coreml::ParakeetCoreMlEngine;
 use crate::settings::{
     get_settings, ModelUnloadTimeout, OrtAcceleratorSetting, WhisperAcceleratorSetting,
 };
@@ -39,6 +40,7 @@ pub struct ModelStateEvent {
 enum LoadedEngine {
     Whisper(WhisperEngine),
     Parakeet(ParakeetModel),
+    ParakeetCoreMl(ParakeetCoreMlEngine),
     Moonshine(MoonshineModel),
     MoonshineStreaming(StreamingModel),
     SenseVoice(SenseVoiceModel),
@@ -318,6 +320,16 @@ impl TranscriptionManager {
                     })?;
                 LoadedEngine::Parakeet(engine)
             }
+            EngineType::ParakeetCoreMl => {
+                let engine =
+                    ParakeetCoreMlEngine::load(&self.app_handle, &model_path).map_err(|e| {
+                        let error_msg =
+                            format!("Failed to load Parakeet Core ML model {}: {}", model_id, e);
+                        emit_loading_failed(&error_msg);
+                        anyhow::anyhow!(error_msg)
+                    })?;
+                LoadedEngine::ParakeetCoreMl(engine)
+            }
             EngineType::Moonshine => {
                 let engine = MoonshineModel::load(
                     &model_path,
@@ -565,6 +577,11 @@ impl TranscriptionManager {
                                 .map_err(|e| {
                                     anyhow::anyhow!("Parakeet transcription failed: {}", e)
                                 })
+                        }
+                        LoadedEngine::ParakeetCoreMl(parakeet_coreml_engine) => {
+                            parakeet_coreml_engine.transcribe(&audio).map_err(|e| {
+                                anyhow::anyhow!("Parakeet Core ML transcription failed: {}", e)
+                            })
                         }
                         LoadedEngine::Moonshine(moonshine_engine) => moonshine_engine
                             .transcribe(&audio, &TranscribeOptions::default())
