@@ -337,7 +337,7 @@ impl ModelManager {
                     description: "Apple Silicon native backend via FluidAudio. macOS 14+."
                         .to_string(),
                     filename: "parakeet-tdt-0.6b-v3".to_string(),
-                    url: Some("handy://parakeet-coreml".to_string()),
+                    url: None,
                     sha256: None,
                     size_mb: 461,
                     is_downloaded: false,

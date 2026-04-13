@@ -160,14 +160,10 @@ mod imp {
     }
 
     impl ParakeetCoreMlEngine {
-        pub fn load_direct(_model_path: &Path) -> Result<Self> {
+        pub fn load(_app_handle: &AppHandle, _model_path: &Path) -> Result<Self> {
             let bridge = ParakeetCoreMlBridge::new()?;
             bridge.initialize()?;
             Ok(Self { bridge })
-        }
-
-        pub fn load(_app_handle: &AppHandle, _model_path: &Path) -> Result<Self> {
-            Self::load_direct(_model_path)
         }
 
         pub fn transcribe(&self, audio: &[f32]) -> Result<transcribe_rs::TranscriptionResult> {
@@ -212,12 +208,8 @@ mod imp {
     pub struct ParakeetCoreMlEngine;
 
     impl ParakeetCoreMlEngine {
-        pub fn load_direct(_model_path: &Path) -> Result<Self> {
-            Err(unsupported_error())
-        }
-
         pub fn load(_app_handle: &AppHandle, _model_path: &Path) -> Result<Self> {
-            Self::load_direct(_model_path)
+            Err(unsupported_error())
         }
 
         pub fn transcribe(&self, _audio: &[f32]) -> Result<transcribe_rs::TranscriptionResult> {

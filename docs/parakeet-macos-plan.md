@@ -52,7 +52,6 @@ Current runtime behavior:
 - if SwiftPM cannot fetch or compile `FluidAudio`, Handy links the stub bridge and still builds
 - if the build host is below `macOS 14`, Handy links the stub bridge directly
 - the real bridge path now validates on a machine that can fetch `FluidAudio`
-- `HANDY_FLUIDAUDIO_PATH` can point SwiftPM at a local `FluidAudio` checkout for faster local iteration
 
 Current UX shape:
 
@@ -106,7 +105,6 @@ Release benchmark data on the same machine now shows a strong speedup for the di
 
 Current fallback backend:
 
-- harness: upstream `transcribe-rs` release benchmark example
 - audio: `product_names.wav`
 - duration: `56.104s`
 - model: `parakeet-tdt-0.6b-v3-int8`
@@ -117,7 +115,6 @@ Current fallback backend:
 
 Native Core ML backend:
 
-- harness: `src-tauri/examples/parakeet_benchmark.rs` in Handy, `release`, `coreml` mode
 - audio: `product_names.wav`
 - duration: `56.104s`
 - model: `parakeet-tdt-0.6b-v3-coreml`
@@ -130,7 +127,7 @@ Native Core ML backend:
 
 Interpretation:
 
-- the ONNX and native numbers come from separate release harnesses, so treat the comparison as directional rather than lab-grade
+- the ONNX and native numbers come from separate validation runs, so treat the comparison as directional rather than lab-grade
 - the native `FluidAudio` path is much faster for the actual transcription step
 - the native path has a much heavier cold start because the bridge loads and prepares the Core ML stack
 - this backend fits Handy best when the selected model stays resident between voice notes
@@ -174,7 +171,7 @@ Observed API shape:
 - `parakeet-cli` uses `AsrModels.downloadAndLoad(version: .v3)` and `AsrManager.loadModels(models)`
 - the Rust wrapper exposes `transcribe_samples(&[f32])`, which is a good fit for Handy's audio path
 - a caller-specified model directory is visible for `Qwen3`, but not for the standard `Parakeet` ASR path in the wrapper code we inspected
-- current local FluidAudio caches Parakeet models under `~/Library/Application Support/FluidAudio/Models/parakeet-tdt-0.6b-v3`
+- FluidAudio caches Parakeet models under `~/Library/Application Support/FluidAudio/Models/parakeet-tdt-0.6b-v3`
 - there is API drift between wrappers:
   - `fluidaudio-rs` on older `FluidAudio` uses `initialize(models: ...)`
   - `parakeet-cli` on `FluidAudio 0.13.6` uses `loadModels(models)`

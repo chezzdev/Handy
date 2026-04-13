@@ -1,19 +1,6 @@
 // swift-tools-version: 6.0
 
-import Foundation
 import PackageDescription
-
-let fluidAudioDependency: Package.Dependency
-if let localFluidAudioPath = ProcessInfo.processInfo.environment["HANDY_FLUIDAUDIO_PATH"],
-   !localFluidAudioPath.isEmpty
-{
-    fluidAudioDependency = .package(path: localFluidAudioPath)
-} else {
-    fluidAudioDependency = .package(
-        url: "https://github.com/FluidInference/FluidAudio.git",
-        from: "0.13.6"
-    )
-}
 
 let package = Package(
     name: "HandyParakeetCoreMLBridge",
@@ -28,7 +15,10 @@ let package = Package(
         ),
     ],
     dependencies: [
-        fluidAudioDependency,
+        .package(
+            url: "https://github.com/FluidInference/FluidAudio.git",
+            from: "0.13.6"
+        ),
     ],
     targets: [
         .target(
