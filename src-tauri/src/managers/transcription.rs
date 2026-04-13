@@ -758,9 +758,16 @@ pub fn apply_accelerator_settings(app: &tauri::AppHandle) {
     );
 
     let ort_pref = match settings.ort_accelerator {
+        // Keep the historical CPU behavior on Apple Silicon unless the user
+        // explicitly opts into Core ML. Benchmarks on this machine showed
+        // ORT Core ML can be slower than the existing CPU path for Parakeet.
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        OrtAcceleratorSetting::Auto => accel::OrtAccelerator::CpuOnly,
+        #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
         OrtAcceleratorSetting::Auto => accel::OrtAccelerator::Auto,
         OrtAcceleratorSetting::Cpu => accel::OrtAccelerator::CpuOnly,
         OrtAcceleratorSetting::Cuda => accel::OrtAccelerator::Cuda,
+        OrtAcceleratorSetting::CoreMl => accel::OrtAccelerator::CoreMl,
         OrtAcceleratorSetting::DirectMl => accel::OrtAccelerator::DirectMl,
         OrtAcceleratorSetting::Rocm => accel::OrtAccelerator::Rocm,
     };

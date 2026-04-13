@@ -13,6 +13,7 @@ const ORT_LABELS: Record<OrtAcceleratorSetting, string> = {
   auto: "Auto",
   cpu: "CPU",
   cuda: "CUDA",
+  coreml: "Core ML",
   directml: "DirectML",
   rocm: "ROCm",
 };

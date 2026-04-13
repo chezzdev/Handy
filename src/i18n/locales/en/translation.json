@@ -262,7 +262,7 @@
         },
         "ort": {
           "title": "ONNX Acceleration",
-          "description": "Hardware acceleration for ONNX models (Parakeet, Canary, Moonshine, etc.). DirectML on Windows is experimental. Models may fail to transcribe."
+          "description": "Hardware acceleration for ONNX models (Parakeet, Canary, Moonshine, etc.). Apple Silicon builds can opt into Core ML. Auto keeps the existing CPU path unless you explicitly switch. DirectML on Windows is experimental. Models may fail to transcribe."
         },
         "gpuDevice": {
           "title": "GPU Device",
