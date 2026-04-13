@@ -48,16 +48,26 @@ The repo now contains a first native `Parakeet` Core ML path for `macOS + aarch6
 
 Current runtime behavior:
 
-- `build.rs` tries to build the real SwiftPM bridge first
+- `build.rs` builds the real SwiftPM bridge on `macOS 14+` build hosts
 - if SwiftPM cannot fetch or compile `FluidAudio`, Handy links the stub bridge and still builds
-- `cargo check` passes in the current sandbox by using the stub fallback
-- the real bridge path still needs validation on a machine that can fetch `FluidAudio`
+- if the build host is below `macOS 14`, Handy links the stub bridge directly
+- the real bridge path now validates on a machine that can fetch `FluidAudio`
+- `HANDY_FLUIDAUDIO_PATH` can point SwiftPM at a local `FluidAudio` checkout for faster local iteration
 
 Current UX shape:
 
 - the native backend is exposed as a separate model entry so ONNX and Core ML can be compared side by side
 - the Core ML model download is backed by the `FluidAudio` cache
-- cancel is intentionally hidden for that download path because the current bridge initialization is not interruptible through Handy yet
+- the Core ML model is only exposed on supported `macOS 14+ Apple Silicon` runtimes
+- cancel stays hidden in the current UI because the underlying `FluidAudio` initialization is still blocking
+- backend-side cancellation now suppresses late `complete` events and removes a late-finished cache if the user already cancelled
+
+Current integration details:
+
+- Handy now asks the Swift bridge for the canonical `FluidAudio` cache directory
+- Handy now asks the Swift bridge whether the `Parakeet` cache is complete instead of hardcoding the expected file list
+- the bridge exports runtime support checks, cache path resolution, cache existence checks, model initialization, and transcription
+- the fallback ONNX `Parakeet` path remains unchanged
 
 ## Benchmark Result: ORT Core ML
 
@@ -89,6 +99,42 @@ Decision:
 - keep `Core ML` exposed as an explicit advanced option
 - keep `Auto` on Apple Silicon on the historical CPU path
 - pursue a direct `FluidAudio`-style backend for the fast path
+
+## Benchmark Result: Native FluidAudio Core ML
+
+Release benchmark data on the same machine now shows a strong speedup for the direct `FluidAudio` backend once the model is loaded.
+
+Current fallback backend:
+
+- harness: upstream `transcribe-rs` release benchmark example
+- audio: `product_names.wav`
+- duration: `56.104s`
+- model: `parakeet-tdt-0.6b-v3-int8`
+- result:
+  - load: `795ms`
+  - transcribe: `4060ms`
+  - realtime factor: `13.817x`
+
+Native Core ML backend:
+
+- harness: `src-tauri/examples/parakeet_benchmark.rs` in Handy, `release`, `coreml` mode
+- audio: `product_names.wav`
+- duration: `56.104s`
+- model: `parakeet-tdt-0.6b-v3-coreml`
+- result:
+  - load: `18864ms`
+  - first transcribe: `624ms`
+  - repeat transcribe: `541ms`
+  - realtime factor: `89.910x`
+  - repeat realtime factor: `103.704x`
+
+Interpretation:
+
+- the ONNX and native numbers come from separate release harnesses, so treat the comparison as directional rather than lab-grade
+- the native `FluidAudio` path is much faster for the actual transcription step
+- the native path has a much heavier cold start because the bridge loads and prepares the Core ML stack
+- this backend fits Handy best when the selected model stays resident between voice notes
+- this backend should stay explicit for now while the cold-start UX is still rough
 
 ## Architecture Notes
 
