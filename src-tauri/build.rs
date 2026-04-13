@@ -114,6 +114,7 @@ fn escape_string(s: &str) -> String {
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 fn build_apple_intelligence_bridge() {
     use std::env;
+    use std::fs;
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
@@ -145,11 +146,50 @@ fn build_apple_intelligence_bridge() {
         Path::new(&sdk_path).join("System/Library/Frameworks/FoundationModels.framework");
     let has_foundation_models = framework_path.exists();
 
-    let source_file = if has_foundation_models {
+    // Some Command Line Tools SDKs expose FoundationModels.framework but do not
+    // provide the FoundationModelsMacros plugin required by @Generable.
+    // Probe the compiler directly so we can fall back to stubs instead of
+    // failing the entire Rust build.
+    let probe_path = out_dir.join("foundation_models_probe.swift");
+    fs::write(
+        &probe_path,
+        r#"import FoundationModels
+@available(macOS 26.0, *)
+@Generable
+private struct ProbeModel: Sendable {
+    let text: String
+}
+"#,
+    )
+    .expect("Failed to write FoundationModels probe file");
+
+    let has_foundation_models_macros = if has_foundation_models {
+        Command::new("xcrun")
+            .args([
+                "swiftc",
+                "-target",
+                "arm64-apple-macosx11.0",
+                "-sdk",
+                &sdk_path,
+                "-typecheck",
+                probe_path
+                    .to_str()
+                    .expect("Failed to convert probe path to string"),
+            ])
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false)
+    } else {
+        false
+    };
+
+    let source_file = if has_foundation_models && has_foundation_models_macros {
         println!("cargo:warning=Building with Apple Intelligence support.");
         REAL_SWIFT_FILE
     } else {
-        println!("cargo:warning=Apple Intelligence SDK not found. Building with stubs.");
+        println!(
+            "cargo:warning=Apple Intelligence macros are unavailable in this SDK/toolchain. Building with stubs."
+        );
         STUB_SWIFT_FILE
     };
 
@@ -229,7 +269,7 @@ fn build_apple_intelligence_bridge() {
     println!("cargo:rustc-link-search=native={}", sdk_swift_lib.display());
     println!("cargo:rustc-link-lib=framework=Foundation");
 
-    if has_foundation_models {
+    if has_foundation_models && has_foundation_models_macros {
         // Use weak linking so the app can launch on systems without FoundationModels
         println!("cargo:rustc-link-arg=-weak_framework");
         println!("cargo:rustc-link-arg=FoundationModels");
