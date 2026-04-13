@@ -328,32 +328,33 @@ impl ModelManager {
         );
 
         #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-        available_models.insert(
-            "parakeet-tdt-0.6b-v3-coreml".to_string(),
-            ModelInfo {
-                id: "parakeet-tdt-0.6b-v3-coreml".to_string(),
-                name: "Parakeet V3 Core ML".to_string(),
-                description:
-                    "Apple Silicon native backend via FluidAudio. Fastest path for short voice notes."
+        if parakeet_coreml::is_supported() {
+            available_models.insert(
+                "parakeet-tdt-0.6b-v3-coreml".to_string(),
+                ModelInfo {
+                    id: "parakeet-tdt-0.6b-v3-coreml".to_string(),
+                    name: "Parakeet V3 Core ML".to_string(),
+                    description: "Apple Silicon native backend via FluidAudio. macOS 14+."
                         .to_string(),
-                filename: "parakeet-tdt-0.6b-v3".to_string(),
-                url: Some("handy://parakeet-coreml".to_string()),
-                sha256: None,
-                size_mb: 461,
-                is_downloaded: false,
-                is_downloading: false,
-                partial_size: 0,
-                is_directory: true,
-                engine_type: EngineType::ParakeetCoreMl,
-                accuracy_score: 0.80,
-                speed_score: 0.95,
-                supports_translation: false,
-                is_recommended: false,
-                supported_languages: parakeet_v3_languages.clone(),
-                supports_language_selection: false,
-                is_custom: false,
-            },
-        );
+                    filename: "parakeet-tdt-0.6b-v3".to_string(),
+                    url: Some("handy://parakeet-coreml".to_string()),
+                    sha256: None,
+                    size_mb: 461,
+                    is_downloaded: false,
+                    is_downloading: false,
+                    partial_size: 0,
+                    is_directory: true,
+                    engine_type: EngineType::ParakeetCoreMl,
+                    accuracy_score: 0.80,
+                    speed_score: 0.95,
+                    supports_translation: false,
+                    is_recommended: false,
+                    supported_languages: parakeet_v3_languages.clone(),
+                    supports_language_selection: false,
+                    is_custom: false,
+                },
+            );
+        }
 
         available_models.insert(
             "moonshine-base".to_string(),
@@ -1031,18 +1032,55 @@ impl ModelManager {
             model_info.ok_or_else(|| anyhow::anyhow!("Model not found: {}", model_id))?;
 
         if matches!(model_info.engine_type, EngineType::ParakeetCoreMl) {
+            if !parakeet_coreml::is_supported() {
+                return Err(anyhow::anyhow!(
+                    "Parakeet Core ML requires macOS 14 or later on Apple Silicon"
+                ));
+            }
+
+            let cancel_flag = Arc::new(AtomicBool::new(false));
+            {
+                let mut flags = self.cancel_flags.lock().unwrap();
+                flags.insert(model_id.to_string(), Arc::clone(&cancel_flag));
+            }
+
             {
                 let mut models = self.available_models.lock().unwrap();
                 if let Some(model) = models.get_mut(model_id) {
                     model.is_downloading = true;
+                    model.partial_size = 0;
                 }
             }
+
+            let mut cleanup_guard = DownloadCleanup {
+                available_models: &self.available_models,
+                cancel_flags: &self.cancel_flags,
+                model_id: model_id.to_string(),
+                disarmed: false,
+            };
 
             let app_handle = self.app_handle.clone();
             let result =
                 tokio::task::spawn_blocking(move || parakeet_coreml::download_model(&app_handle))
                     .await
                     .map_err(|e| anyhow::anyhow!("Parakeet Core ML download task failed: {}", e))?;
+
+            if cancel_flag.load(Ordering::Relaxed) {
+                if parakeet_coreml::is_model_available() {
+                    let _ = parakeet_coreml::delete_model_files();
+                }
+
+                {
+                    let mut models = self.available_models.lock().unwrap();
+                    if let Some(model) = models.get_mut(model_id) {
+                        model.is_downloaded = false;
+                        model.is_downloading = false;
+                        model.partial_size = 0;
+                    }
+                }
+
+                return Ok(());
+            }
 
             {
                 let mut models = self.available_models.lock().unwrap();
@@ -1055,6 +1093,14 @@ impl ModelManager {
 
             match result {
                 Ok(_) => {
+                    if !parakeet_coreml::is_model_available() {
+                        return Err(anyhow::anyhow!(
+                            "Parakeet Core ML download finished without a complete model cache"
+                        ));
+                    }
+
+                    cleanup_guard.disarmed = true;
+                    self.cancel_flags.lock().unwrap().remove(model_id);
                     let _ = self.app_handle.emit(
                         "model-download-progress",
                         DownloadProgress {

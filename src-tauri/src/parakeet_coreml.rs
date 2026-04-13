@@ -3,34 +3,20 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
-const PARAKEET_COREML_MODEL_DIR: &str =
-    "Library/Application Support/FluidAudio/Models/parakeet-tdt-0.6b-v3";
-const PARAKEET_COREML_REQUIRED_FILES: &[&str] = &[
-    "config.json",
-    "parakeet_v3_vocab.json",
-    "Encoder.mlmodelc",
-    "Decoder.mlmodelc",
-    "JointDecision.mlmodelc",
-    "Preprocessor.mlmodelc",
-];
-
 fn coreml_model_dir() -> Result<PathBuf> {
-    let home = std::env::var("HOME").map_err(|_| anyhow!("HOME is not set"))?;
-    Ok(PathBuf::from(home).join(PARAKEET_COREML_MODEL_DIR))
+    imp::model_cache_dir()
 }
 
 pub fn model_cache_dir() -> Result<PathBuf> {
     coreml_model_dir()
 }
 
-pub fn is_model_available() -> bool {
-    let Ok(model_dir) = coreml_model_dir() else {
-        return false;
-    };
+pub fn is_supported() -> bool {
+    imp::is_supported()
+}
 
-    PARAKEET_COREML_REQUIRED_FILES
-        .iter()
-        .all(|entry| model_dir.join(entry).exists())
+pub fn is_model_available() -> bool {
+    imp::is_model_available()
 }
 
 pub fn delete_model_files() -> Result<()> {
@@ -60,7 +46,22 @@ mod imp {
             samples: *const f32,
             sample_count: i32,
         ) -> *mut c_char;
+        fn handy_parakeet_coreml_bridge_is_supported() -> i32;
+        fn handy_parakeet_coreml_bridge_model_cache_dir() -> *mut c_char;
+        fn handy_parakeet_coreml_bridge_models_exist() -> i32;
         fn handy_parakeet_coreml_bridge_free_string(string: *mut c_char);
+    }
+
+    fn string_from_bridge(ptr: *mut c_char) -> Result<String> {
+        if ptr.is_null() {
+            return Err(anyhow!("Parakeet Core ML bridge returned an empty string"));
+        }
+
+        let value = unsafe { CStr::from_ptr(ptr) }
+            .to_string_lossy()
+            .into_owned();
+        unsafe { handy_parakeet_coreml_bridge_free_string(ptr) };
+        Ok(value)
     }
 
     struct ParakeetCoreMlBridge {
@@ -132,6 +133,23 @@ mod imp {
         }
     }
 
+    pub fn is_supported() -> bool {
+        unsafe { handy_parakeet_coreml_bridge_is_supported() == 1 }
+    }
+
+    pub fn model_cache_dir() -> Result<PathBuf> {
+        let path = string_from_bridge(unsafe { handy_parakeet_coreml_bridge_model_cache_dir() })?;
+        Ok(PathBuf::from(path))
+    }
+
+    pub fn is_model_available() -> bool {
+        if !is_supported() {
+            return false;
+        }
+
+        unsafe { handy_parakeet_coreml_bridge_models_exist() == 1 }
+    }
+
     pub fn prepare_model() -> Result<()> {
         let bridge = ParakeetCoreMlBridge::new()?;
         bridge.initialize()
@@ -142,10 +160,14 @@ mod imp {
     }
 
     impl ParakeetCoreMlEngine {
-        pub fn load(_app_handle: &AppHandle, _model_path: &Path) -> Result<Self> {
+        pub fn load_direct(_model_path: &Path) -> Result<Self> {
             let bridge = ParakeetCoreMlBridge::new()?;
             bridge.initialize()?;
             Ok(Self { bridge })
+        }
+
+        pub fn load(_app_handle: &AppHandle, _model_path: &Path) -> Result<Self> {
+            Self::load_direct(_model_path)
         }
 
         pub fn transcribe(&self, audio: &[f32]) -> Result<transcribe_rs::TranscriptionResult> {
@@ -167,64 +189,50 @@ mod imp {
     use super::*;
     use tauri::AppHandle;
 
-    struct ParakeetCoreMlBridge;
+    fn unsupported_error() -> anyhow::Error {
+        anyhow!("Parakeet Core ML requires macOS 14 or later on Apple Silicon")
+    }
 
-    impl ParakeetCoreMlBridge {
-        pub fn new() -> Result<Self> {
-            Err(anyhow!(
-                "Parakeet Core ML is only available on macOS Apple Silicon"
-            ))
-        }
+    pub fn is_supported() -> bool {
+        false
+    }
 
-        pub fn initialize(&self) -> Result<()> {
-            Err(anyhow!(
-                "Parakeet Core ML is only available on macOS Apple Silicon"
-            ))
-        }
+    pub fn model_cache_dir() -> Result<PathBuf> {
+        Err(unsupported_error())
+    }
 
-        pub fn transcribe_samples(
-            &self,
-            _samples: &[f32],
-        ) -> Result<transcribe_rs::TranscriptionResult> {
-            Err(anyhow!(
-                "Parakeet Core ML is only available on macOS Apple Silicon"
-            ))
-        }
+    pub fn is_model_available() -> bool {
+        false
     }
 
     pub fn prepare_model() -> Result<()> {
-        Err(anyhow!(
-            "Parakeet Core ML is only available on macOS Apple Silicon"
-        ))
+        Err(unsupported_error())
     }
 
     pub struct ParakeetCoreMlEngine;
 
     impl ParakeetCoreMlEngine {
+        pub fn load_direct(_model_path: &Path) -> Result<Self> {
+            Err(unsupported_error())
+        }
+
         pub fn load(_app_handle: &AppHandle, _model_path: &Path) -> Result<Self> {
-            Err(anyhow!(
-                "Parakeet Core ML is only available on macOS Apple Silicon"
-            ))
+            Self::load_direct(_model_path)
         }
 
         pub fn transcribe(&self, _audio: &[f32]) -> Result<transcribe_rs::TranscriptionResult> {
-            Err(anyhow!(
-                "Parakeet Core ML is only available on macOS Apple Silicon"
-            ))
+            Err(unsupported_error())
         }
     }
 
     pub fn download_model(_app_handle: &AppHandle) -> Result<()> {
-        Err(anyhow!(
-            "Parakeet Core ML is only available on macOS Apple Silicon"
-        ))
+        Err(unsupported_error())
     }
 
     pub fn delete_model(_app_handle: &AppHandle) -> Result<()> {
-        Err(anyhow!(
-            "Parakeet Core ML is only available on macOS Apple Silicon"
-        ))
+        Err(unsupported_error())
     }
 }
 
+#[allow(unused_imports)]
 pub use imp::{delete_model, download_model, ParakeetCoreMlEngine};

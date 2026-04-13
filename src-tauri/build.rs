@@ -348,22 +348,32 @@ fn build_parakeet_coreml_bridge() {
         .expect("Unable to determine Swift toolchain lib directory");
     let sdk_swift_lib = Path::new(&sdk_path).join("usr/lib/swift");
 
-    let static_lib_path = build_swiftpm_static_library(
-        Path::new(REAL_PACKAGE_DIR),
-        &real_build_root,
-        PRODUCT_NAME,
-    )
-    .unwrap_or_else(|real_error| {
+    let static_lib_path = if host_supports_parakeet_coreml() {
+        build_swiftpm_static_library(Path::new(REAL_PACKAGE_DIR), &real_build_root, PRODUCT_NAME)
+            .unwrap_or_else(|real_error| {
+                println!(
+                    "cargo:warning=SwiftPM build for {PRODUCT_NAME} failed, falling back to stub: {real_error}"
+                );
+                build_swiftpm_static_library(
+                    Path::new(STUB_PACKAGE_DIR),
+                    &stub_build_root,
+                    PRODUCT_NAME,
+                )
+                .unwrap_or_else(|stub_error| {
+                    panic!(
+                        "Failed to build {PRODUCT_NAME} stub after real SwiftPM build failed: {stub_error}"
+                    )
+                })
+            })
+    } else {
         println!(
-            "cargo:warning=SwiftPM build for {PRODUCT_NAME} failed, falling back to stub: {real_error}"
+            "cargo:warning=Parakeet Core ML bridge requires macOS 14 or later on the build host. Building stub."
         );
         build_swiftpm_static_library(Path::new(STUB_PACKAGE_DIR), &stub_build_root, PRODUCT_NAME)
             .unwrap_or_else(|stub_error| {
-                panic!(
-                    "Failed to build {PRODUCT_NAME} stub after real SwiftPM build failed: {stub_error}"
-                )
+                panic!("Failed to build {PRODUCT_NAME} stub: {stub_error}")
             })
-    });
+    };
 
     println!(
         "cargo:rustc-link-search=native={}",
@@ -384,6 +394,26 @@ fn build_parakeet_coreml_bridge() {
     println!("cargo:rustc-link-lib=dylib=swiftCore");
     println!("cargo:rustc-link-lib=c++");
     println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn host_supports_parakeet_coreml() -> bool {
+    use std::process::Command;
+
+    let output = match Command::new("sw_vers").arg("-productVersion").output() {
+        Ok(output) if output.status.success() => output,
+        _ => return false,
+    };
+
+    let version = String::from_utf8_lossy(&output.stdout);
+    let Some(major) = version.trim().split('.').next() else {
+        return false;
+    };
+
+    major
+        .parse::<u32>()
+        .map(|major| major >= 14)
+        .unwrap_or(false)
 }
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]

@@ -38,6 +38,21 @@ public func handyParakeetCoreMLBridgeTranscribeSamples(
     return nil
 }
 
+@_cdecl("handy_parakeet_coreml_bridge_is_supported")
+public func handyParakeetCoreMLBridgeIsSupported() -> Int32 {
+    0
+}
+
+@_cdecl("handy_parakeet_coreml_bridge_model_cache_dir")
+public func handyParakeetCoreMLBridgeModelCacheDir() -> UnsafeMutablePointer<CChar>? {
+    nil
+}
+
+@_cdecl("handy_parakeet_coreml_bridge_models_exist")
+public func handyParakeetCoreMLBridgeModelsExist() -> Int32 {
+    0
+}
+
 @_cdecl("handy_parakeet_coreml_bridge_free_string")
 public func handyParakeetCoreMLBridgeFreeString(_ string: UnsafeMutablePointer<CChar>?) {
     guard let string else {

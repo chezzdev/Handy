@@ -12,6 +12,10 @@ private enum BridgeError: Error {
     case noResult
 }
 
+private func parakeetCacheDirectory() -> URL {
+    AsrModels.defaultCacheDirectory(for: .v3)
+}
+
 private final class HandyParakeetCoreMLBridge {
     private var asrModels: AsrModels?
     private var asrManager: AsrManager?
@@ -149,6 +153,25 @@ public func handyParakeetCoreMLBridgeTranscribeSamples(
     } catch {
         return nil
     }
+}
+
+@_cdecl("handy_parakeet_coreml_bridge_is_supported")
+public func handyParakeetCoreMLBridgeIsSupported() -> Int32 {
+    if #available(macOS 14.0, *) {
+        return 1
+    }
+
+    return 0
+}
+
+@_cdecl("handy_parakeet_coreml_bridge_model_cache_dir")
+public func handyParakeetCoreMLBridgeModelCacheDir() -> UnsafeMutablePointer<CChar>? {
+    duplicateCString(parakeetCacheDirectory().path)
+}
+
+@_cdecl("handy_parakeet_coreml_bridge_models_exist")
+public func handyParakeetCoreMLBridgeModelsExist() -> Int32 {
+    AsrModels.modelsExist(at: parakeetCacheDirectory(), version: .v3) ? 1 : 0
 }
 
 @_cdecl("handy_parakeet_coreml_bridge_free_string")
