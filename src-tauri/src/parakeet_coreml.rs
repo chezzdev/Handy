@@ -227,4 +227,4 @@ mod imp {
     }
 }
 
-pub use imp::{delete_model, download_model, prepare_model, ParakeetCoreMlEngine};
+pub use imp::{delete_model, download_model, ParakeetCoreMlEngine};

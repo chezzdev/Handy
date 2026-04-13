@@ -36,6 +36,29 @@ These repo changes are already present in the working tree:
   - added a compiler probe for `FoundationModelsMacros`
   - falls back to the Apple Intelligence stubs when the SDK is incomplete
 
+## Current Implementation Status
+
+The repo now contains a first native `Parakeet` Core ML path for `macOS + aarch64`:
+
+- a new model id: `parakeet-tdt-0.6b-v3-coreml`
+- a new engine type: `ParakeetCoreMl`
+- a Rust wrapper in `src-tauri/src/parakeet_coreml.rs`
+- a SwiftPM bridge package in `src-tauri/swift/parakeet_coreml`
+- a matching stub bridge package in `src-tauri/swift/parakeet_coreml_stub`
+
+Current runtime behavior:
+
+- `build.rs` tries to build the real SwiftPM bridge first
+- if SwiftPM cannot fetch or compile `FluidAudio`, Handy links the stub bridge and still builds
+- `cargo check` passes in the current sandbox by using the stub fallback
+- the real bridge path still needs validation on a machine that can fetch `FluidAudio`
+
+Current UX shape:
+
+- the native backend is exposed as a separate model entry so ONNX and Core ML can be compared side by side
+- the Core ML model download is backed by the `FluidAudio` cache
+- cancel is intentionally hidden for that download path because the current bridge initialization is not interruptible through Handy yet
+
 ## Benchmark Result: ORT Core ML
 
 Initial benchmark on this machine showed that the direct ONNX Runtime `Core ML` execution path is slower than the existing CPU path for the current Handy `Parakeet V3 int8` model.

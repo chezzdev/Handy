@@ -1039,9 +1039,10 @@ impl ModelManager {
             }
 
             let app_handle = self.app_handle.clone();
-            let result = tokio::task::spawn_blocking(move || parakeet_coreml::download_model(&app_handle))
-                .await
-                .map_err(|e| anyhow::anyhow!("Parakeet Core ML download task failed: {}", e))?;
+            let result =
+                tokio::task::spawn_blocking(move || parakeet_coreml::download_model(&app_handle))
+                    .await
+                    .map_err(|e| anyhow::anyhow!("Parakeet Core ML download task failed: {}", e))?;
 
             {
                 let mut models = self.available_models.lock().unwrap();
