@@ -294,6 +294,8 @@ pub enum OrtAcceleratorSetting {
     Auto,
     Cpu,
     Cuda,
+    #[serde(rename = "coreml")]
+    CoreMl,
     #[serde(rename = "directml")]
     DirectMl,
     Rocm,

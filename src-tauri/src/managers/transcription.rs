@@ -1,6 +1,7 @@
 use crate::audio_toolkit::{apply_custom_words, filter_transcription_output};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::model::{EngineType, ModelManager};
+use crate::parakeet_coreml::ParakeetCoreMlEngine;
 use crate::settings::{
     get_settings, ModelUnloadTimeout, OrtAcceleratorSetting, WhisperAcceleratorSetting,
 };
@@ -39,6 +40,7 @@ pub struct ModelStateEvent {
 enum LoadedEngine {
     Whisper(WhisperEngine),
     Parakeet(ParakeetModel),
+    ParakeetCoreMl(ParakeetCoreMlEngine),
     Moonshine(MoonshineModel),
     MoonshineStreaming(StreamingModel),
     SenseVoice(SenseVoiceModel),
@@ -318,6 +320,16 @@ impl TranscriptionManager {
                     })?;
                 LoadedEngine::Parakeet(engine)
             }
+            EngineType::ParakeetCoreMl => {
+                let engine =
+                    ParakeetCoreMlEngine::load(&self.app_handle, &model_path).map_err(|e| {
+                        let error_msg =
+                            format!("Failed to load Parakeet Core ML model {}: {}", model_id, e);
+                        emit_loading_failed(&error_msg);
+                        anyhow::anyhow!(error_msg)
+                    })?;
+                LoadedEngine::ParakeetCoreMl(engine)
+            }
             EngineType::Moonshine => {
                 let engine = MoonshineModel::load(
                     &model_path,
@@ -566,6 +578,11 @@ impl TranscriptionManager {
                                     anyhow::anyhow!("Parakeet transcription failed: {}", e)
                                 })
                         }
+                        LoadedEngine::ParakeetCoreMl(parakeet_coreml_engine) => {
+                            parakeet_coreml_engine.transcribe(&audio).map_err(|e| {
+                                anyhow::anyhow!("Parakeet Core ML transcription failed: {}", e)
+                            })
+                        }
                         LoadedEngine::Moonshine(moonshine_engine) => moonshine_engine
                             .transcribe(&audio, &TranscribeOptions::default())
                             .map_err(|e| anyhow::anyhow!("Moonshine transcription failed: {}", e)),
@@ -758,9 +775,16 @@ pub fn apply_accelerator_settings(app: &tauri::AppHandle) {
     );
 
     let ort_pref = match settings.ort_accelerator {
+        // Keep the historical CPU behavior on Apple Silicon unless the user
+        // explicitly opts into Core ML. Benchmarks on this machine showed
+        // ORT Core ML can be slower than the existing CPU path for Parakeet.
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        OrtAcceleratorSetting::Auto => accel::OrtAccelerator::CpuOnly,
+        #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
         OrtAcceleratorSetting::Auto => accel::OrtAccelerator::Auto,
         OrtAcceleratorSetting::Cpu => accel::OrtAccelerator::CpuOnly,
         OrtAcceleratorSetting::Cuda => accel::OrtAccelerator::Cuda,
+        OrtAcceleratorSetting::CoreMl => accel::OrtAccelerator::CoreMl,
         OrtAcceleratorSetting::DirectMl => accel::OrtAccelerator::DirectMl,
         OrtAcceleratorSetting::Rocm => accel::OrtAccelerator::Rocm,
     };

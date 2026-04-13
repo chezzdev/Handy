@@ -78,6 +78,7 @@ const ModelCard: React.FC<ModelCardProps> = ({
   // Get translated model name and description
   const displayName = getTranslatedModelName(model, t);
   const displayDescription = getTranslatedModelDescription(model, t);
+  const canCancelDownload = onCancel && model.engine_type !== "ParakeetCoreMl";
 
   const baseClasses =
     "flex flex-col rounded-xl px-4 py-3 gap-2 text-left transition-all duration-200";
@@ -260,7 +261,7 @@ const ModelCard: React.FC<ModelCardProps> = ({
                   })}
                 </span>
               )}
-              {onCancel && (
+              {canCancelDownload && (
                 <Button
                   variant="danger-ghost"
                   size="sm"

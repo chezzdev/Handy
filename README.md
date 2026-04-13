@@ -28,8 +28,8 @@ The process is entirely local:
 
 - Silence is filtered using VAD (Voice Activity Detection) with Silero
 - Transcription uses your choice of models:
-  - **Whisper models** (Small/Medium/Turbo/Large) with GPU acceleration when available
-  - **Parakeet V3** - CPU-optimized model with excellent performance and automatic language detection
+  - **Whisper models** (Small/Medium/Turbo/Large) via whisper.cpp with GPU acceleration when available
+  - **Parakeet V3** - ONNX-based multilingual model with the existing CPU path by default and optional Core ML acceleration on Apple Silicon
 - Works on Windows, macOS, and Linux
 
 ## Quick Start
@@ -65,7 +65,7 @@ Handy is built as a Tauri application combining:
 - **Backend**: Rust for system integration, audio processing, and ML inference
 - **Core Libraries**:
   - `whisper-rs`: Local speech recognition with Whisper models
-  - `transcribe-rs`: CPU-optimized speech recognition with Parakeet models
+  - `transcribe-rs`: Local speech recognition runtime for Whisper and ONNX-based models, including Parakeet
   - `cpal`: Cross-platform audio I/O
   - `vad-rs`: Voice Activity Detection
   - `rdev`: Global keyboard shortcuts and system events

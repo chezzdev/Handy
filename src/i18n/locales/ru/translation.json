@@ -262,7 +262,7 @@
         },
         "ort": {
           "title": "Ускорение ONNX",
-          "description": "Аппаратное ускорение для моделей ONNX (Parakeet, Canary, Moonshine и др.). DirectML на Windows является экспериментальным. Модели могут не выполнять транскрипцию."
+          "description": "Аппаратное ускорение для моделей ONNX (Parakeet, Canary, Moonshine и др.). На Apple Silicon можно явно включить Core ML. Режим Auto сохраняет текущий CPU-путь, пока вы сами не переключите backend. DirectML на Windows является экспериментальным. Модели могут не выполнять транскрипцию."
         },
         "gpuDevice": {
           "title": "Устройство GPU",
